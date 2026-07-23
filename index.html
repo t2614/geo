@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>점·선·면 위치관계 탐험실</title>
+<style>
+:root{
+  --bg:#eef4ff; --panel:#ffffff; --ink:#172033; --muted:#667085;
+  --accent:#4f46e5; --accent2:#0ea5e9; --good:#16a34a; --warn:#ea580c;
+  --bad:#dc2626; --line:#cbd5e1; --soft:#f8fafc;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;background:linear-gradient(135deg,#eef4ff,#f8fbff);color:var(--ink)}
+button,input,select{font:inherit}
+.app{max-width:1180px;margin:0 auto;padding:18px}
+.hero{background:linear-gradient(135deg,#312e81,#2563eb);color:#fff;border-radius:22px;padding:22px;box-shadow:0 16px 40px rgba(37,99,235,.22)}
+.hero h1{margin:0 0 8px;font-size:clamp(1.6rem,3vw,2.4rem)}
+.hero p{margin:0;line-height:1.6;opacity:.94}
+.stage-tabs,.topic-tabs{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}
+.tab{border:1px solid #c7d2fe;background:#fff;color:#3730a3;padding:11px 16px;border-radius:999px;font-weight:800;cursor:pointer}
+.tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(290px,.8fr);gap:16px}
+.panel{background:var(--panel);border:1px solid #dbe3f0;border-radius:20px;padding:16px;box-shadow:0 10px 26px rgba(30,41,59,.08)}
+.canvas-wrap{position:relative;min-height:530px}
+canvas{width:100%;height:520px;border-radius:16px;background:#fff;border:1px solid #dbe3f0;touch-action:none;display:block}
+.overlay-title{position:absolute;left:16px;top:14px;background:rgba(255,255,255,.92);padding:8px 12px;border-radius:12px;font-weight:900;border:1px solid #dbe3f0}
+.legend{position:absolute;right:16px;top:14px;background:rgba(255,255,255,.94);padding:8px 10px;border-radius:12px;border:1px solid #dbe3f0;font-size:.9rem;line-height:1.6}
+.side h2{margin:0 0 10px}
+.kicker{display:inline-block;background:#eef2ff;color:#4338ca;padding:5px 9px;border-radius:999px;font-size:.82rem;font-weight:900}
+.relation{font-size:1.45rem;font-weight:1000;margin:12px 0;color:#1d4ed8}
+.explain{line-height:1.7;background:var(--soft);border-left:5px solid var(--accent2);padding:12px;border-radius:12px}
+.controls{display:grid;gap:12px;margin-top:14px}
+.control{background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:12px}
+.control label{display:flex;justify-content:space-between;font-weight:800;margin-bottom:6px}
+input[type=range]{width:100%}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.btn{border:0;border-radius:12px;padding:11px 14px;font-weight:900;cursor:pointer}
+.primary{background:var(--accent);color:#fff}
+.secondary{background:#e0e7ff;color:#3730a3}
+.ghost{background:#f1f5f9;color:#334155}
+.tip{margin-top:12px;padding:10px 12px;border-radius:12px;background:#fff7ed;color:#9a3412;font-weight:700}
+.compare{margin-top:16px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.card{background:#fff;border:1px solid #dbe3f0;border-radius:14px;padding:12px}
+.card strong{display:block;margin-bottom:4px}
+.status{margin-top:10px;font-size:.9rem;color:var(--muted)}
+.quiz{margin-top:14px;padding:12px;border:1px dashed #a5b4fc;border-radius:14px;background:#f5f7ff}
+.quiz-options{display:grid;gap:8px;margin-top:10px}
+.quiz-options button{padding:10px;border:1px solid #cbd5e1;background:white;border-radius:10px;cursor:pointer;text-align:left;font-weight:800}
+.quiz-result{margin-top:8px;font-weight:900}
+footer{margin:18px 0 4px;text-align:center;color:var(--muted);font-size:.9rem}
+@media(max-width:850px){.layout{grid-template-columns:1fr}.canvas-wrap{min-height:470px}canvas{height:460px}.compare{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="hero">
+    <h1>점·선·면 위치관계 탐험실</h1>
+    <p>점, 직선, 평면을 직접 움직이며 관계를 확인해 보세요. 1단계에서는 평면 위의 위치관계, 2단계에서는 공간 속 위치관계를 탐구합니다.</p>
+  </section>
+
+  <div class="stage-tabs">
+    <button class="tab active" data-stage="2d">1단계 · 이차원 공간</button>
+    <button class="tab" data-stage="3d">2단계 · 삼차원 공간</button>
+  </div>
+
+  <div class="topic-tabs" id="topicTabs"></div>
+
+  <div class="layout">
+    <section class="panel canvas-wrap">
+      <div class="overlay-title" id="sceneTitle"></div>
+      <div class="legend" id="legend"></div>
+      <canvas id="canvas" width="820" height="520" aria-label="위치관계 조작 화면"></canvas>
+    </section>
+
+    <aside class="panel side">
+      <span class="kicker" id="stageLabel"></span>
+      <h2 id="topicTitle"></h2>
+      <div class="relation" id="relationText"></div>
+      <div class="explain" id="explainText"></div>
+
+      <div class="controls" id="controls"></div>
+
+      <div class="btnrow">
+        <button class="btn primary" id="judgeBtn">관계 판정하기</button>
+        <button class="btn secondary" id="randomBtn">새 장면</button>
+        <button class="btn ghost" id="resetViewBtn">보기 초기화</button>
+      </div>
+
+      <div class="tip" id="tipText"></div>
+
+      <section class="quiz">
+        <strong>빠른 확인 문제</strong>
+        <div id="quizQuestion"></div>
+        <div class="quiz-options" id="quizOptions"></div>
+        <div class="quiz-result" id="quizResult"></div>
+      </section>
+
+      <div class="status" id="statusText"></div>
+    </aside>
+  </div>
+
+  <section class="compare" id="compareCards"></section>
+  <footer>점은 원, 직선은 화살표가 있는 선, 평면은 반투명한 사각형으로 표시됩니다.</footer>
+</div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const $ = id => document.getElementById(id);
+
+const state = {
+  stage:'2d', topic:'pointLine2d', selected:null, dragging:null,
+  view:{yaw:-0.65,pitch:0.48,scale:62},
+  point2:{x:1.5,y:1.5},
+  lineA2:[{x:-4,y:-2},{x:4,y:2}],
+  lineB2:[{x:-4,y:2.4},{x:4,y:-1.6}],
+  point3:{x:1.6,y:1.2,z:1.5},
+  lineA3:[{x:-3,y:-1,z:-1},{x:3,y:2,z:1}],
+  lineB3:[{x:-2,y:2,z:-2},{x:2,y:-2,z:2}],
+  plane1:{n:{x:0,y:0,z:1},d:0},
+  plane2:{n:{x:0.4,y:0.2,z:1},d:-1},
+  judged:false
+};
+
+const topics = {
+  '2d':[
+    {id:'pointLine2d',label:'1. 점과 선'},
+    {id:'lineLine2d',label:'2. 선과 선'}
+  ],
+  '3d':[
+    {id:'pointLine3d',label:'1. 점과 선'},
+    {id:'lineLine3d',label:'2. 선과 선'},
+    {id:'linePlane3d',label:'3. 선과 면'},
+    {id:'planePlane3d',label:'4. 면과 면'}
+  ]
+};
+
+function dot(a,b){return a.x*b.x+a.y*b.y+(a.z||0)*(b.z||0)}
+function sub(a,b){return {x:a.x-b.x,y:a.y-b.y,z:(a.z||0)-(b.z||0)}}
+function add(a,b){return {x:a.x+b.x,y:a.y+b.y,z:(a.z||0)+(b.z||0)}}
+function mul(a,s){return {x:a.x*s,y:a.y*s,z:(a.z||0)*s}}
+function cross(a,b){return {x:a.y*b.z-a.z*b.y,y:a.z*b.x-a.x*b.z,z:a.x*b.y-a.y*b.x}}
+function norm(a){return Math.hypot(a.x,a.y,a.z||0)}
+function normalize(a){const n=norm(a)||1;return mul(a,1/n)}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+function distPointLine2(p,a,b){const ab=sub(b,a), ap=sub(p,a);return Math.abs(ab.x*ap.y-ab.y*ap.x)/(Math.hypot(ab.x,ab.y)||1)}
+function line2Relation(l1,l2){
+  const a=l1[0],b=l1[1],c=l2[0],d=l2[1];
+  const v=sub(b,a),w=sub(d,c); const cr=v.x*w.y-v.y*w.x;
+  if(Math.abs(cr)<0.08){
+    return distPointLine2(c,a,b)<0.1?'coincident':'parallel';
+  }
+  return 'intersect';
+}
+function line3Relation(l1,l2){
+  const p=l1[0],q=l2[0],u=sub(l1[1],p),v=sub(l2[1],q);
+  const uxv=cross(u,v), den=dot(uxv,uxv);
+  if(den<0.02){
+    return norm(cross(sub(q,p),u))<0.15?'coincident':'parallel';
+  }
+  const t=dot(cross(sub(q,p),v),uxv)/den;
+  const s=dot(cross(sub(q,p),u),uxv)/den;
+  const p1=add(p,mul(u,t)), p2=add(q,mul(v,s));
+  return norm(sub(p1,p2))<0.18?'intersect':'skew';
+}
+function pointOnLine3(p,l){return norm(cross(sub(p,l[0]),sub(l[1],l[0])))/(norm(sub(l[1],l[0]))||1)<0.16}
+function linePlaneRelation(l,pl){
+  const p=l[0],u=sub(l[1],l[0]), denom=dot(pl.n,u), val=dot(pl.n,p)+pl.d;
+  if(Math.abs(denom)<0.04) return Math.abs(val)<0.12?'contained':'parallel';
+  return 'intersect';
+}
+function planePlaneRelation(a,b){
+  const c=cross(a.n,b.n);
+  if(norm(c)<0.05) return Math.abs(a.d-b.d)<0.12?'coincident':'parallel';
+  return 'intersectLine';
+}
+function project(p){
+  const {yaw,pitch,scale}=state.view;
+  const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+  let x=cy*p.x-sy*p.z, z=sy*p.x+cy*p.z;
+  let y=cp*p.y-sp*z; z=sp*p.y+cp*z;
+  return {x:canvas.width/2+x*scale,y:canvas.height/2-y*scale,depth:z};
+}
+function invProject2(x,y){return {x:(x-canvas.width/2)/52,y:(canvas.height/2-y)/52}}
+function drawGrid2(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.strokeStyle='#e2e8f0';ctx.lineWidth=1;
+  for(let x=canvas.width/2%52;x<canvas.width;x+=52){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,canvas.height);ctx.stroke()}
+  for(let y=canvas.height/2%52;y<canvas.height;y+=52){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(canvas.width,y);ctx.stroke()}
+  ctx.strokeStyle='#64748b';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(0,canvas.height/2);ctx.lineTo(canvas.width,canvas.height/2);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(canvas.width/2,0);ctx.lineTo(canvas.width/2,canvas.height);ctx.stroke();
+}
+function drawPoint2(p,color,label){
+  const s={x:canvas.width/2+p.x*52,y:canvas.height/2-p.y*52};
+  ctx.fillStyle=color;ctx.beginPath();ctx.arc(s.x,s.y,9,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#111827';ctx.font='bold 16px sans-serif';ctx.fillText(label,s.x+12,s.y-10);
+}
+function drawLine2(l,color,label){
+  const a={x:canvas.width/2+l[0].x*52,y:canvas.height/2-l[0].y*52};
+  const b={x:canvas.width/2+l[1].x*52,y:canvas.height/2-l[1].y*52};
+  const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),ux=dx/len,uy=dy/len;
+  const A={x:a.x-ux*1000,y:a.y-uy*1000},B={x:b.x+ux*1000,y:b.y+uy*1000};
+  ctx.strokeStyle=color;ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(A.x,A.y);ctx.lineTo(B.x,B.y);ctx.stroke();
+  [a,b].forEach(s=>{ctx.fillStyle='#fff';ctx.strokeStyle=color;ctx.lineWidth=3;ctx.beginPath();ctx.arc(s.x,s.y,8,0,Math.PI*2);ctx.fill();ctx.stroke()});
+  ctx.fillStyle=color;ctx.font='bold 16px sans-serif';ctx.fillText(label,a.x+10,a.y-10);
+}
+function drawAxes3(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+  const o=project({x:0,y:0,z:0});
+  [{p:{x:4.5,y:0,z:0},c:'#ef4444',t:'x'},{p:{x:0,y:4.5,z:0},c:'#22c55e',t:'y'},{p:{x:0,y:0,z:4.5},c:'#3b82f6',t:'z'}].forEach(a=>{
+    const e=project(a.p);ctx.strokeStyle=a.c;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(o.x,o.y);ctx.lineTo(e.x,e.y);ctx.stroke();
+    ctx.fillStyle=a.c;ctx.font='bold 16px sans-serif';ctx.fillText(a.t,e.x+6,e.y-6);
+  });
+}
+function planeBasis(n){
+  n=normalize(n); const a=Math.abs(n.z)<.8?{x:0,y:0,z:1}:{x:1,y:0,z:0};
+  const u=normalize(cross(n,a)),v=normalize(cross(n,u)); return {u,v};
+}
+function planeCenter(pl){return mul(normalize(pl.n),-pl.d)}
+function drawPlane(pl,color,label,alpha=.22){
+  const c=planeCenter(pl),{u,v}=planeBasis(pl.n),s=3.4;
+  const pts=[add(add(c,mul(u,s)),mul(v,s)),add(add(c,mul(u,-s)),mul(v,s)),add(add(c,mul(u,-s)),mul(v,-s)),add(add(c,mul(u,s)),mul(v,-s))].map(project);
+  ctx.save();ctx.globalAlpha=alpha;ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);pts.slice(1).forEach(p=>ctx.lineTo(p.x,p.y));ctx.closePath();ctx.fill();ctx.restore();
+  ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);pts.slice(1).forEach(p=>ctx.lineTo(p.x,p.y));ctx.closePath();ctx.stroke();
+  const pc=project(c);ctx.fillStyle=color;ctx.font='bold 16px sans-serif';ctx.fillText(label,pc.x+8,pc.y-8);
+}
+function drawLine3(l,color,label){
+  const a=project(l[0]),b=project(l[1]);ctx.strokeStyle=color;ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+  [a,b].forEach(s=>{ctx.fillStyle='#fff';ctx.strokeStyle=color;ctx.lineWidth=3;ctx.beginPath();ctx.arc(s.x,s.y,8,0,Math.PI*2);ctx.fill();ctx.stroke()});
+  ctx.fillStyle=color;ctx.font='bold 16px sans-serif';ctx.fillText(label,a.x+10,a.y-10);
+}
+function drawPoint3(p,color,label){
+  const s=project(p);ctx.fillStyle=color;ctx.beginPath();ctx.arc(s.x,s.y,9,0,Math.PI*2);ctx.fill();ctx.fillStyle='#111827';ctx.font='bold 16px sans-serif';ctx.fillText(label,s.x+12,s.y-10);
+}
+function draw(){
+  if(state.stage==='2d'){
+    drawGrid2();
+    if(state.topic==='pointLine2d'){drawLine2(state.lineA2,'#2563eb','직선 l');drawPoint2(state.point2,'#ef4444','P')}
+    else{drawLine2(state.lineA2,'#2563eb','l');drawLine2(state.lineB2,'#f97316','m')}
+  }else{
+    drawAxes3();
+    if(state.topic==='pointLine3d'){drawLine3(state.lineA3,'#2563eb','l');drawPoint3(state.point3,'#ef4444','P')}
+    if(state.topic==='lineLine3d'){drawLine3(state.lineA3,'#2563eb','l');drawLine3(state.lineB3,'#f97316','m')}
+    if(state.topic==='linePlane3d'){drawPlane(state.plane1,'#14b8a6','평면 α');drawLine3(state.lineA3,'#2563eb','l')}
+    if(state.topic==='planePlane3d'){drawPlane(state.plane1,'#14b8a6','평면 α');drawPlane(state.plane2,'#f97316','평면 β')}
+  }
+}
+const relationInfo={
+  on:['점이 직선 위에 있음','점 P와 직선 l의 거리가 0입니다.'],
+  off:['점이 직선 밖에 있음','점 P는 직선 l 위에 있지 않습니다.'],
+  intersect:['한 점에서 만남','두 직선은 방향이 다르며 정확히 한 점을 공유합니다.'],
+  parallel:['평행','방향은 같지만 서로 만나지 않습니다.'],
+  coincident:['일치','두 직선 또는 두 평면이 완전히 겹칩니다.'],
+  skew:['꼬인 위치','공간에서는 두 직선이 평행하지 않아도 서로 만나지 않을 수 있습니다.'],
+  contained:['직선이 평면 위에 놓임','직선 위의 모든 점이 평면에 포함됩니다.'],
+  intersectLine:['한 직선에서 만남','서로 평행하지 않은 두 평면은 한 직선을 공통으로 가집니다.']
+};
+function currentRelation(){
+  if(state.topic==='pointLine2d') return distPointLine2(state.point2,...state.lineA2)<.12?'on':'off';
+  if(state.topic==='lineLine2d') return line2Relation(state.lineA2,state.lineB2);
+  if(state.topic==='pointLine3d') return pointOnLine3(state.point3,state.lineA3)?'on':'off';
+  if(state.topic==='lineLine3d') return line3Relation(state.lineA3,state.lineB3);
+  if(state.topic==='linePlane3d') return linePlaneRelation(state.lineA3,state.plane1);
+  return planePlaneRelation(state.plane1,state.plane2);
+}
+function updateInfo(force=false){
+  const r=currentRelation(),info=relationInfo[r];
+  $('relationText').textContent=force?info[0]:'직접 움직인 뒤 판정해 보세요';
+  $('explainText').textContent=force?info[1]:topicDescription();
+  $('statusText').textContent=`현재 좌표 상태를 바탕으로 실시간 계산 중 · ${new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})}`;
+}
+function topicDescription(){
+  return {
+    pointLine2d:'점을 끌어 직선 위와 밖으로 옮겨 보세요.',
+    lineLine2d:'두 직선의 끝점을 끌어 한 점에서 만나게 하거나 평행하게 만들어 보세요. 이차원에서는 꼬인 위치가 없습니다.',
+    pointLine3d:'점을 움직이고 깊이(z)를 바꾸어 직선 위 또는 밖에 놓아 보세요.',
+    lineLine3d:'두 직선을 움직여 한 점에서 만남, 평행, 일치, 꼬인 위치를 만들어 보세요.',
+    linePlane3d:'직선의 위치를 바꾸어 평면과 한 점에서 만나게 하거나, 평행하게 하거나, 평면 위에 놓아 보세요.',
+    planePlane3d:'두 평면의 기울기와 위치를 조절하여 한 직선에서 만나게 하거나 평행·일치하게 해 보세요.'
+  }[state.topic];
+}
+function setupTabs(){
+  $('topicTabs').innerHTML='';
+  topics[state.stage].forEach((t,i)=>{
+    const b=document.createElement('button');b.className='tab'+(state.topic===t.id?' active':'');b.textContent=t.label;
+    b.onclick=()=>{state.topic=t.id;state.judged=false;setupUI();draw()};$('topicTabs').appendChild(b);
+  });
+}
+function controlRange(label,min,max,step,value,oninput){
+  const d=document.createElement('div');d.className='control';
+  const l=document.createElement('label');const span=document.createElement('span');span.textContent=label;
+  const val=document.createElement('span');val.textContent=Number(value).toFixed(1);l.append(span,val);
+  const input=document.createElement('input');input.type='range';input.min=min;input.max=max;input.step=step;input.value=value;
+  input.oninput=()=>{val.textContent=Number(input.value).toFixed(1);oninput(Number(input.value));draw();updateInfo(false)};
+  d.append(l,input);return d;
+}
+function setupControls(){
+  const c=$('controls');c.innerHTML='';
+  if(state.stage==='3d'){
+    c.append(controlRange('공간 회전',-3.14,3.14,.01,state.view.yaw,v=>state.view.yaw=v));
+    c.append(controlRange('위아래 보기',-.9,.9,.01,state.view.pitch,v=>state.view.pitch=v));
+  }
+  if(state.topic==='pointLine3d') c.append(controlRange('점 P의 깊이 z',-4,4,.1,state.point3.z,v=>state.point3.z=v));
+  if(state.topic==='lineLine3d'){
+    c.append(controlRange('직선 m 시작점 z',-4,4,.1,state.lineB3[0].z,v=>state.lineB3[0].z=v));
+    c.append(controlRange('직선 m 끝점 z',-4,4,.1,state.lineB3[1].z,v=>state.lineB3[1].z=v));
+  }
+  if(state.topic==='linePlane3d'){
+    c.append(controlRange('평면 높이',-3,3,.1,-state.plane1.d,v=>state.plane1.d=-v));
+    c.append(controlRange('직선 시작점 z',-4,4,.1,state.lineA3[0].z,v=>state.lineA3[0].z=v));
+    c.append(controlRange('직선 끝점 z',-4,4,.1,state.lineA3[1].z,v=>state.lineA3[1].z=v));
+  }
+  if(state.topic==='planePlane3d'){
+    c.append(controlRange('평면 β 기울기 x',-1,1,.05,state.plane2.n.x,v=>state.plane2.n.x=v));
+    c.append(controlRange('평면 β 기울기 y',-1,1,.05,state.plane2.n.y,v=>state.plane2.n.y=v));
+    c.append(controlRange('평면 β 높이',-3,3,.1,-state.plane2.d,v=>state.plane2.d=-v));
+  }
+}
+function setupQuiz(){
+  const q=$('quizQuestion'),o=$('quizOptions'),r=$('quizResult');o.innerHTML='';r.textContent='';
+  const rel=currentRelation(),names={on:'직선 위',off:'직선 밖',intersect:'한 점에서 만남',parallel:'평행',coincident:'일치',skew:'꼬인 위치',contained:'평면 위에 놓임',intersectLine:'한 직선에서 만남'};
+  q.textContent='현재 장면의 위치관계는 무엇일까요?';
+  const pool=state.topic==='lineLine3d'?['intersect','parallel','skew','coincident']:
+    state.topic==='linePlane3d'?['intersect','parallel','contained']:
+    state.topic==='planePlane3d'?['intersectLine','parallel','coincident']:
+    state.topic.includes('pointLine')?['on','off']:['intersect','parallel','coincident'];
+  pool.forEach(key=>{const b=document.createElement('button');b.textContent=names[key];b.onclick=()=>{r.textContent=key===rel?'정답입니다!':'다시 관찰해 보세요.';r.style.color=key===rel?'#15803d':'#dc2626'};o.appendChild(b)});
+}
+function setupUI(){
+  setupTabs();setupControls();
+  const map={
+    pointLine2d:['점과 직선','점이 직선 위에 있는지 확인합니다.'],
+    lineLine2d:['두 직선','만남, 평행, 일치를 확인합니다.'],
+    pointLine3d:['공간의 점과 직선','깊이를 포함해 점과 직선의 관계를 살펴봅니다.'],
+    lineLine3d:['공간의 두 직선','꼬인 위치까지 포함해 네 가지 관계를 탐구합니다.'],
+    linePlane3d:['직선과 평면','한 점에서 만남, 평행, 포함을 탐구합니다.'],
+    planePlane3d:['두 평면','한 직선에서 만남, 평행, 일치를 탐구합니다.']
+  }[state.topic];
+  $('stageLabel').textContent=state.stage==='2d'?'1단계 · 이차원 공간':'2단계 · 삼차원 공간';
+  $('topicTitle').textContent=map[0];$('sceneTitle').textContent=map[0];
+  $('legend').innerHTML=state.stage==='2d'?'● 점 &nbsp; ━ 직선':'● 점 &nbsp; ━ 직선 &nbsp; ▱ 평면';
+  $('tipText').textContent=state.stage==='2d'?'핵심: 평면 위의 두 직선은 평행하지 않으면 반드시 한 점에서 만납니다.':'핵심: 공간에서는 두 직선이 평행하지 않아도 서로 만나지 않는 꼬인 위치가 가능합니다.';
+  $('compareCards').innerHTML=state.stage==='2d'
+    ?'<div class="card"><strong>한 점에서 만남</strong>공통점이 정확히 1개</div><div class="card"><strong>평행</strong>같은 평면에서 만나지 않음</div><div class="card"><strong>꼬인 위치</strong>이차원에서는 만들 수 없음</div>'
+    :'<div class="card"><strong>한 점에서 만남</strong>공통점이 정확히 1개</div><div class="card"><strong>평행</strong>같은 평면에서 만나지 않음</div><div class="card"><strong>꼬인 위치</strong>평행하지도, 만나지도 않음</div>';
+  updateInfo(false);setupQuiz();
+}
+function randomize(){
+  const rnd=()=>Math.random()*6-3;
+  if(state.topic==='pointLine2d'){state.point2={x:rnd(),y:rnd()};state.lineA2=[{x:-4,y:rnd()},{x:4,y:rnd()}]}
+  if(state.topic==='lineLine2d'){state.lineA2=[{x:-4,y:rnd()},{x:4,y:rnd()}];state.lineB2=[{x:-4,y:rnd()},{x:4,y:rnd()}]}
+  if(state.topic==='pointLine3d'){state.point3={x:rnd(),y:rnd(),z:rnd()};state.lineA3=[{x:rnd(),y:rnd(),z:rnd()},{x:rnd(),y:rnd(),z:rnd()}]}
+  if(state.topic==='lineLine3d'){state.lineA3=[{x:rnd(),y:rnd(),z:rnd()},{x:rnd(),y:rnd(),z:rnd()}];state.lineB3=[{x:rnd(),y:rnd(),z:rnd()},{x:rnd(),y:rnd(),z:rnd()}]}
+  if(state.topic==='linePlane3d'){state.lineA3=[{x:rnd(),y:rnd(),z:rnd()},{x:rnd(),y:rnd(),z:rnd()}];state.plane1={n:normalize({x:rnd()/3,y:rnd()/3,z:1}),d:rnd()/2}}
+  if(state.topic==='planePlane3d'){state.plane1={n:normalize({x:rnd()/4,y:rnd()/4,z:1}),d:rnd()/2};state.plane2={n:normalize({x:rnd()/3,y:rnd()/3,z:1}),d:rnd()/2}}
+  setupUI();draw();
+}
+function canvasPos(e){const r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)*canvas.width/r.width,y:(e.clientY-r.top)*canvas.height/r.height}}
+function nearestHandle(pos){
+  const handles=[];
+  if(state.stage==='2d'){
+    if(state.topic==='pointLine2d') handles.push({key:'point2',p:{x:canvas.width/2+state.point2.x*52,y:canvas.height/2-state.point2.y*52}});
+    state.lineA2.forEach((p,i)=>handles.push({key:'lineA2',i,p:{x:canvas.width/2+p.x*52,y:canvas.height/2-p.y*52}}));
+    if(state.topic==='lineLine2d') state.lineB2.forEach((p,i)=>handles.push({key:'lineB2',i,p:{x:canvas.width/2+p.x*52,y:canvas.height/2-p.y*52}}));
+  }else{
+    if(state.topic==='pointLine3d') handles.push({key:'point3',p:project(state.point3)});
+    if(['pointLine3d','lineLine3d','linePlane3d'].includes(state.topic)) state.lineA3.forEach((p,i)=>handles.push({key:'lineA3',i,p:project(p)}));
+    if(state.topic==='lineLine3d') state.lineB3.forEach((p,i)=>handles.push({key:'lineB3',i,p:project(p)}));
+  }
+  let best=null,bd=18;
+  handles.forEach(h=>{const d=Math.hypot(pos.x-h.p.x,pos.y-h.p.y);if(d<bd){best=h;bd=d}});
+  return best;
+}
+canvas.addEventListener('pointerdown',e=>{state.dragging=nearestHandle(canvasPos(e));if(state.dragging)canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener('pointermove',e=>{
+  if(!state.dragging)return;const pos=canvasPos(e);
+  if(state.stage==='2d'){
+    const p=invProject2(pos.x,pos.y);
+    if(state.dragging.key==='point2')state.point2=p;else state[state.dragging.key][state.dragging.i]=p;
+  }else{
+    const dx=(e.movementX||0)/state.view.scale,dy=-(e.movementY||0)/state.view.scale;
+    const target=state.dragging.key==='point3'?state.point3:state[state.dragging.key][state.dragging.i];
+    target.x+=dx*Math.cos(state.view.yaw);target.y+=dy;target.z-=dx*Math.sin(state.view.yaw);
+  }
+  draw();updateInfo(false);
+});
+canvas.addEventListener('pointerup',()=>{state.dragging=null;setupQuiz()});
+document.querySelectorAll('[data-stage]').forEach(b=>b.onclick=()=>{
+  state.stage=b.dataset.stage;document.querySelectorAll('[data-stage]').forEach(x=>x.classList.toggle('active',x===b));
+  state.topic=state.stage==='2d'?'pointLine2d':'pointLine3d';setupUI();draw();
+});
+$('judgeBtn').onclick=()=>{updateInfo(true);setupQuiz()};
+$('randomBtn').onclick=randomize;
+$('resetViewBtn').onclick=()=>{state.view={yaw:-.65,pitch:.48,scale:62};setupUI();draw()};
+setupUI();draw();
+</script>
+</body>
+</html>
